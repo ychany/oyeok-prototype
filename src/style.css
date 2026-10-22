@@ -150,3 +150,13 @@ button { font: inherit; color: inherit; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .stage.map-stage .border-line { display: none; }
+
+/* 7일판 추가 */
+.podium { position: absolute; left: 50%; bottom: 14%; width: 16%; height: 20%; transform: translateX(-50%); background: #5a4128; border: 3px solid #1d1915; border-radius: 6px 6px 0 0; }
+.person.teo.tense .head, .person.teo.tense .torso { background: var(--doubt); }
+.border-line.worn { border-left-style: dotted; opacity: .5; }
+.slot.slangy { background: #e9c8b8; color: var(--mur); }
+.ending-title { font-size: 28px !important; }
+details.log { background: var(--paper-2); border-radius: 6px; padding: 8px 12px; font-size: 14px; }
+details.log summary { cursor: pointer; font-weight: 700; }
+details.log ol { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }

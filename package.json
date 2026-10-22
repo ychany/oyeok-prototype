@@ -1,9 +1,9 @@
 {
   "name": "oyeok-prototype",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "《오역: 국경역의 통역사》 프로토타입 — Q_D3_01 「우리 둘의 카란」",
+  "description": "《오역: 국경역의 통역사》 프로토타입 — 휴전 7일 축약판",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
