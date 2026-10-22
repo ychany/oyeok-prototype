@@ -173,7 +173,7 @@ function audit(): void {
   }
   const last = s.twists[s.twists.length - 1];
   render(`${hud(s, dayLabel(d))}
-    ${stage(s, { bubble: `<small>셀레어 · ${CAST.teo}</small>“${last}일차, 이 문장. 무르 회의록과 다릅니다. 설명해 주시겠습니까?”`, bubbleSide: 'sele' })}
+    ${stage(s, { bubble: `<small>셀레어 · ${CAST.teo}</small>“${last}일차, 이 줄입니다. 무르 쪽 회의록에는 다르게 적혀 있더군요. 어느 쪽이 맞습니까?”`, bubbleSide: 'sele' })}
     <section class="panel">
       <h2>테오가 바꿔 옮긴 문장을 짚었다</h2>
       <p class="meta">지금까지 바꿔 옮긴 날: ${s.twists.map(t => `${t}일차`).join(', ')}</p>
