@@ -1,0 +1,17 @@
+{
+  "name": "oyeok-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "《오역: 국경역의 통역사》 프로토타입 — Q_D3_01 「우리 둘의 카란」",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5"
+  }
+}
