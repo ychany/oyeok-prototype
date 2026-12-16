@@ -1,7 +1,8 @@
 // 7일 흐름: 표지 → [아침 연출 → (듣기) → 통역 → 반응 → 회의록 → 밤 탐문] × 7 → 결말
-import { initialState, available, clamp, raiseKnow, ending, type State, type Method, type Place, type Know, type WordId } from './state';
+import { initialState, available, clamp, raiseKnow, ending, settleMorning, type State, type Method, type Place, type Know, type WordId } from './state';
 import { DAYS, type DaySpec, type Outcome, type Fx } from './data/days';
-import { NIGHTS, type Gain } from './data/nights';
+import { NIGHTS, type Gain, type Eaves } from './data/nights';
+import * as A from './audio';
 import { WORDS } from './data/words';
 import { ENDING_TITLE, endingText } from './data/endings';
 import { app, hud, stage, wordCard, dlg, render, on, countdown, esc, next, timerHtml, CAST } from './ui';
@@ -44,7 +45,7 @@ export function title(): void {
     <div class="row" style="justify-content:flex-start"><button class="btn primary" id="start">1일차 시작</button>
     <span class="kbd">선택지는 숫자 키 1~4로도 고를 수 있습니다. 한 바퀴 15~20분.</span></div>
   </section>`);
-  on('#start', morning);
+  on('#start', () => { A.unlock(); A.theme('full'); morning(); });
 }
 
 /* ───────── 아침 ───────── */
@@ -57,6 +58,7 @@ function morning(): void {
     <section class="panel">
       <p class="meta">${esc(d.quest)} · ${d.act}</p>
       <p>${esc(d.morning)}</p>
+      ${s.morningNote ? `<p class="sys">[아침 정산] ${esc(s.morningNote)}</p>` : ''}
       <p class="sys">[연출] 카메라가 탁상 깃대와 바닥의 국경선을 훑고 테이블 정면으로 돌아온다. 무르 깃대 ${s.flagMur}칸, 셀레 깃대 ${s.flagSele}칸.</p>
       ${next(d.day === 5 ? '대조를 지켜본다' : '협상을 시작한다')}
     </section>`);
@@ -86,7 +88,7 @@ function hearing(): void {
     </section>`, '.opt');
   const pick = (right: boolean) => { clearTimer(); right ? translate() : resolveMisheard(); };
   on('[data-h]', el => pick(el.dataset.h === 'right'));
-  stopTimer = countdown(6, () => pick(false));
+  stopTimer = countdown(6, () => pick(false), left => A.tick(left <= 3));
 }
 
 /* 통역 선택 */
@@ -102,15 +104,20 @@ function translate(): void {
     return `<button class="opt" data-key data-m="${m}" ${ok ? '' : 'disabled'}><b>${i + 1} ${METHOD[m].name}</b><span>${text}</span><em>${METHOD[m].need}</em></button>`;
   }).join('');
   const target = d.speaker === 'hakan' ? '셀레어' : '무르어';
+  const secs = d.slam ? 8 : 10;
   render(`${hud(s, dayLabel(d))}
-    ${stage(s, { bubble: bubbleFor(d), bubbleSide: d.speaker === 'hakan' ? 'mur' : 'sele', signing: d.day === 7 })}
+    ${stage(s, { bubble: bubbleFor(d), bubbleSide: d.speaker === 'hakan' ? 'mur' : 'sele', signing: d.day === 7, hand: d.slam ? 'rub' : undefined })}
     <section class="panel">
-      <div class="row"><h2>${target}로 어떻게 옮길까?</h2>${timerHtml('남은 시간', 10)}</div>
+      <div class="row"><h2>${target}로 어떻게 옮길까?</h2>${timerHtml('남은 시간', secs)}</div>
+      ${d.slam ? '<p class="sys">[연출] 하칸이 지도통으로 탁자를 친다. 통역 시간이 2초 줄었다. 나루의 엄지가 저도 모르게 패찰 가장자리를 문지른다.</p>' : ''}
+      ${d.day === 6 ? '<p class="meta">(나루의 속말) 거기는 우리 집이었어요.</p>' : ''}
       ${d.word ? wordCard(s, d.word) : '<p class="meta">튜토리얼: 이 문장에는 모르는 단어가 없다. 뜻도, 이 말이 셀레에 어떻게 들릴지도 안다.</p>'}
       <div class="opts">${opts}</div>
     </section>`, '.opt:not(:disabled)');
   on('[data-m]', el => resolve(el.dataset.m as Method));
-  stopTimer = countdown(10, () => resolve(methods.find(m => a[m]) ?? 'SOUND', true));
+  if (d.slam) A.slam();
+  if (d.day === 6) setTimeout(() => A.theme('fluteOnly'), 400);
+  stopTimer = countdown(secs, () => resolve(methods.find(m => a[m]) ?? 'SOUND', true), left => A.tick(left <= 3));
 }
 
 function applyFx(fx: Fx): void {
@@ -132,18 +139,29 @@ function walkoutCheck(o: Outcome): string {
   if ((o.fx.prog ?? 0) > 0) s.prog = clamp(s.prog - (o.fx.prog ?? 0), 0, 7);
   if (side === 'mur') s.flagMur = 4; else s.flagSele = 4;
   const who = side === 'mur' ? CAST.hakan : CAST.orsi;
+  A.walkout();
   return `<p class="sys">깃대가 끝까지 올랐다. ${who}이 자리를 박차고 나간다. 오늘 의제는 무효다. (퇴장 ${s.walkouts}회)</p>`;
 }
 
-function showOutcome(naruLine: string, o: Outcome, extra = ''): void {
+const HAND_NOTE: Record<'fist' | 'open', string> = {
+  fist: '[연출] 나루가 패찰을 주먹 안에 감싸 쥔다. 감시단 문장이 손에 가려진다.',
+  open: '[연출] 나루가 패찰에서 손을 떼고 두 손을 탁자 위에 편다. 손끝이 자꾸 패찰 쪽으로 간다.',
+};
+
+function showOutcome(naruLine: string, o: Outcome, extra = '', hand?: 'fist' | 'open'): void {
   const d = day();
+  const before = { m: s.flagMur, se: s.flagSele, t: s.trustMur + s.trustSele, doubt: s.doubt };
   applyFx(o.fx);
+  if (s.doubt > before.doubt) A.penStop();
+  if (s.flagMur > before.m || s.flagSele > before.se) setTimeout(() => A.flag(Math.max(s.flagMur, s.flagSele)), 300);
+  if (s.trustMur + s.trustSele !== before.t) setTimeout(() => A.tableSlide(), 700);
   const walk = walkoutCheck(o);
   s.log.push({ day: d.day, note: o.note });
   render(`${hud(s, dayLabel(d))}
-    ${stage(s, { bubble: `<small>${o.replyBy === 'hakan' ? '무르어' : '셀레어'} · ${CAST[o.replyBy]}</small>“${esc(o.reply)}”`, bubbleSide: o.replyBy === 'hakan' ? 'mur' : 'sele', signing: d.day === 7 })}
+    ${stage(s, { bubble: `<small>${o.replyBy === 'hakan' ? '무르어' : '셀레어'} · ${CAST[o.replyBy]}</small>“${esc(o.reply)}”`, bubbleSide: o.replyBy === 'hakan' ? 'mur' : 'sele', signing: d.day === 7, hand })}
     <section class="panel">
       ${extra}
+      ${hand ? `<p class="sys">${HAND_NOTE[hand]}</p>` : ''}
       ${naruLine ? dlg('naru', naruLine) : ''}
       <p>${esc(o.scene)}</p>
       ${walk}
@@ -156,7 +174,9 @@ function resolve(m: Method, timedOut = false): void {
   clearTimer();
   const d = day();
   const o = d.out[m]!(s);
-  showOutcome(d.opts[m]!(s), o, timedOut ? '<p class="sys">시간 안에 고르지 못했다. 나루는 입에 먼저 붙은 대로 옮겼다.</p>' : '');
+  A.methodSound(m);
+  const hand = m === 'TWIST' ? 'fist' : m === 'LITERAL' ? 'open' : undefined;
+  showOutcome(d.opts[m]!(s), o, timedOut ? '<p class="sys">시간 안에 고르지 못했다. 나루는 입에 먼저 붙은 대로 옮겼다.</p>' : '', hand);
 }
 
 function resolveMisheard(): void {
@@ -242,43 +262,117 @@ function night(): void {
     </section>`, '.place:not(:disabled)');
   on('[data-go]', el => {
     const g = el.dataset.go as Place | 'home';
-    if (g === 'home') { s.day++; return morning(); }
+    if (g === 'home') { sleep(); return; }
     s.visited.push(g);
     if (g === 'depot') return gain(n.depot, n.word);
     s.usedPass = true;
-    g === 'mur' ? murEntry(n.mur, n.word) : seleEntry(n.sele, n.word, !!n.trade);
+    g === 'mur' ? murEntry(n.mur, n.word, n.eaves) : seleEntry(n.sele, n.word, !!n.trade);
   });
 }
 
-function gain(g: Gain, w: WordId, partial = false): void {
+/** 숙소에서 잠들면 다음 날 아침 정산을 하고 아침으로 넘어간다. */
+function sleep(): void {
+  A.theme('full');
+  s.day++;
+  const [dm, ds] = settleMorning(s);
+  if (dm > 0 || ds > 0) setTimeout(() => A.flag(Math.max(s.flagMur, s.flagSele)), 1200);
+  morning();
+}
+
+function gain(g: Gain, w: WordId, partial = false, then?: () => void): void {
+  const extra = partial ? null : g.extra?.(s) ?? null;
+  if (extra && s.day === 6) s.doranConfess = true;
   if (g.know) raiseKnow(s, w, (partial ? Math.min(g.know, 2) : g.know) as Know);
   if (g.heardRight && !partial) s.heardRight[w] = true;
   if (g.fixSlang && !partial) s.slang[w] = false;
   if (g.warn) s.warn[w] = g.warn;
   if (!partial) g.apply?.(s);
-  const lines = partial ? g.lines.slice(0, 1) : g.lines;
+  const lines = partial ? g.lines.slice(0, 1) : [...g.lines, ...(extra ?? [])];
   render(`${hud(s, `${s.day}일차 밤 · 탐문`)}
     <section class="panel">
       <h2>${esc(g.title)}</h2>
       ${lines.map(l => dlg(l.who, l.text)).join('')}
       <p class="sys">${partial ? '도란은 더 말하지 않는다. 들은 것은 여기까지다.' : esc(g.sys)}</p>
       ${wordCard(s, w)}
-      ${next('밖으로 나간다')}
+      ${then ? `<div class="row"><button class="btn" id="eaves">연결부로 가서 집무칸 쪽에 귀를 댄다</button><button class="btn primary" id="next">밖으로 나간다</button></div>` : next('밖으로 나간다')}
     </section>`);
   on('#next', night);
+  if (then) on('#eaves', then);
+}
+
+/* 무르 열차 연결부 엿듣기: 바람이 잦아드는 1.5초에만 또렷하다. 들킬 확률 50%, 무르 신뢰 4 이상이면 도란이 소음으로 덮어 20%. */
+function eavesdrop(e: Eaves, w: WordId): void {
+  const covered = s.trustMur >= 4;
+  A.step();
+  if (covered) setTimeout(A.potClang, 250);
+  const caught = Math.random() < (covered ? 0.2 : 0.5);
+  render(`${hud(s, `${s.day}일차 밤 · 탐문`)}
+    ${stage(s, { night: true, people: false })}
+    <section class="panel eaves">
+      <h2>무르 열차 · 연결부</h2>
+      <p>철판 발판 위에 선다. 고원 바람이 통로를 지나가며 집무칸 말소리를 덮었다 걷었다 한다.</p>
+      ${covered ? '<p class="sys">취사칸에서 도란이 냄비를 일부러 요란하게 다룬다. 발소리가 묻힌다.</p>' : ''}
+      <div class="windbar" id="wb"><i></i></div>
+      <p class="meta">바람 막대가 노랗게 바뀌는 순간(바람이 잦아드는 순간)에 귀를 기울여야 말이 또렷하게 들린다.</p>
+      <p class="heard" id="heard"></p>
+      <div class="row"><span></span><button class="btn primary" id="listen" data-key>귀를 기울인다</button></div>
+    </section>`, '#listen');
+  const stopWind = A.wind();
+  const t0 = performance.now();
+  let raf = 0;
+  const lull = () => Math.sin(2 * Math.PI * (((performance.now() - t0) / 1000) / 4)) < -0.42;
+  const draw = () => {
+    const v = 0.5 + 0.5 * Math.sin(2 * Math.PI * (((performance.now() - t0) / 1000) / 4));
+    const wb = app.querySelector<HTMLElement>('#wb');
+    if (wb) { wb.querySelector<HTMLElement>('i')!.style.width = `${15 + v * 85}%`; wb.classList.toggle('lull', lull()); }
+    raf = requestAnimationFrame(draw);
+  };
+  raf = requestAnimationFrame(draw);
+  const end = (html: string) => {
+    cancelAnimationFrame(raf); stopWind();
+    app.querySelector('.panel')!.innerHTML = html;
+    app.querySelector<HTMLElement>('#next')?.focus();
+  };
+  on('#listen', () => {
+    if (caught) {
+      A.walkout();
+      s.trustMur = clamp(s.trustMur - 2);
+      s.tabooMur = true;
+      end(`<h2>무르 열차 · 연결부</h2>${dlg('hakan', '누구냐.')}
+        <p>집무칸 안 말소리가 뚝 끊기고 의자 미는 소리가 난다. 나루는 플랫폼으로 뛰어내린다.</p>
+        <p class="sys">엿듣다 들켰다. 무르 신뢰가 2 떨어졌고 내일 아침 무르 깃대가 한 칸 더 오른다. 오늘 밤 탐문은 여기까지다.</p>
+        ${next('숙소로 돌아가 잠든다')}`);
+      on('#next', sleep);
+      return;
+    }
+    if (lull()) {
+      if (e.know) raiseKnow(s, w, e.know);
+      e.apply?.(s);
+      end(`<h2>무르 열차 · 연결부</h2>${e.lines.map(l => dlg(l.who, l.text)).join('')}
+        <p class="sys">${esc(e.sys)}</p>${wordCard(s, w)}${next('밖으로 나간다')}`);
+    } else {
+      end(`<h2>무르 열차 · 연결부</h2><p class="sys">${esc(e.fragment)} 바람이 셀 때 귀를 댔다.</p>${next('밖으로 나간다')}`);
+    }
+    on('#next', night);
+  });
 }
 
 /* 무르 열차: 3초 침묵은 동의 */
-function murEntry(g: Gain, w: WordId): void {
+function murEntry(g: Gain, w: WordId, e?: Eaves): void {
+  const then = e ? () => eavesdrop(e, w) : undefined;
   if (s.trustMur >= 4) {
     render(`${hud(s, `${s.day}일차 밤 · 탐문`)}<section class="panel"><h2>무르 열차</h2>
       <p>도란이 먼저 손을 흔든다. 이제는 수프를 받지 않아도 들여보내 준다.</p>${next('안으로 들어간다')}</section>`);
-    return on('#next', () => gain(g, w));
+    return on('#next', () => gain(g, w, false, then));
   }
+  const first = !s.metDoran;
+  s.metDoran = true;
+  A.stoveBed(5); setTimeout(A.ladle, 300);
   render(`${hud(s, `${s.day}일차 밤 · 탐문`)}
     <section class="panel">
       <h2>무르 열차 · 취사칸</h2>
-      <p>난로 하나로 객차 전체를 데우고 있다. 도란이 말없이 수프 그릇을 내민다.</p>
+      <p>난로 하나로 객차 전체를 데우고 있다. 도란이 국자로 냄비 가장자리를 두 번 두드리고 수프 그릇을 내민다.</p>
+      ${dlg('doran', first ? '먹고 얘기해. 빈속에 하는 말은 다 거짓말이야.' : '먹고 얘기해.')}
       <p class="meta">무르 사람에게 3초 넘는 침묵은 동의다.</p>
       <div class="row">${timerHtml('대답', 3)}</div>
       <div class="opts">
@@ -289,11 +383,11 @@ function murEntry(g: Gain, w: WordId): void {
   const finish = (accept: boolean, silent = false) => {
     clearTimer();
     s.trustMur = clamp(s.trustMur + (accept ? 1 : -1));
-    gain(g, w, !accept);
+    gain(g, w, !accept, accept ? then : undefined);
     if (silent) app.querySelector('.panel h2')?.insertAdjacentHTML('afterend', '<p class="sys">3초 동안 말이 없었다. 도란은 받겠다는 뜻으로 알아듣고 그릇을 쥐여 준다.</p>');
   };
   on('[data-a]', el => finish(el.dataset.a === 'yes'));
-  stopTimer = countdown(3, () => finish(true, true));
+  stopTimer = countdown(3, () => { A.crackle(3); finish(true, true); }, left => { if (left < 3) A.crackle(3 - left); });
 }
 
 /* 셀레 열차: 인사 없이 본론은 무례, 첫 거절은 예의 */
@@ -339,6 +433,7 @@ function finale(): void {
   clearTimer();
   const e = ending(s);
   const lines = endingText(e, s).filter(Boolean);
+  A.theme(({ honest: 'together', 'false-peace': 'detuned', breakdown: 'broken', exile: 'accordionSolo' } as const)[e]);
   render(`${hud(s, '결말')}
     ${stage(s, { morning: true, signing: true, people: e !== 'exile' })}
     <section class="panel">

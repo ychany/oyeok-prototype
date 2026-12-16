@@ -53,6 +53,15 @@ export interface State {
   deed: boolean;
   honest6: boolean;
   village: Village;
+  /** 하칸의 부하들이 마을 터 뒤편에 묻혀 있다는 걸 엿들었다 */
+  graves: boolean;
+  /** 도란이 철교 순번 이야기를 털어놓았다 */
+  doranConfess: boolean;
+  metDoran: boolean;
+  /** 지난밤 무르 열차에서 금기를 어겼다(엿듣다 들킴) → 다음 날 아침 무르 깃대 +1 */
+  tabooMur: boolean;
+  /** 아침 정산 결과 문구 */
+  morningNote: string;
 
   // 그날 밤
   usedPass: boolean;
@@ -83,6 +92,11 @@ export function initialState(): State {
     deed: false,
     honest6: false,
     village: 'unknown',
+    graves: false,
+    doranConfess: false,
+    metDoran: false,
+    tabooMur: false,
+    morningNote: '',
     usedPass: false,
     visited: [],
     log: [],
@@ -108,4 +122,24 @@ export function ending(s: State): Ending {
   if (s.walkouts >= 2 || s.prog <= 3) return 'breakdown';
   if (s.doubt <= 2 && s.honest6) return 'honest';
   return 'false-peace';
+}
+
+/**
+ * 아침 정산(시스템 시트 ② 수식 ⑤). 셀레는 이틀마다 보급 열차가 와서 매일 아침 깃대가 한 칸 내려간다.
+ * 무르는 4일차 아침부터 배급이 줄어 깃대가 한 칸씩 오른다. 지난밤 무르 열차에서 금기를 어겼으면 한 칸 더. 아침 정산으로는 4칸까지만 오른다.
+ * 반환값은 [무르 변화, 셀레 변화].
+ */
+export function settleMorning(s: State): [number, number] {
+  const m0 = s.flagMur, s0 = s.flagSele;
+  s.flagSele = clamp(s.flagSele - 1, 1);
+  // 밤사이 오른 긴장만으로는 퇴장하지 않는다: 아침 정산은 4칸에서 멈춘다. 퇴장은 협상장 발언으로만 일어난다.
+  const up = (s.day >= 4 ? 1 : 0) + (s.tabooMur ? 1 : 0);
+  s.tabooMur = false;
+  s.flagMur = Math.max(s.flagMur, Math.min(4, s.flagMur + up));
+  const notes: string[] = [];
+  if (s.flagSele !== s0) notes.push('셀레 보급 열차가 들어와 셀레 깃대가 한 칸 내려갔다');
+  if (s.day >= 4) notes.push(s.flagMur > m0 ? '무르는 배급이 줄어 깃대가 한 칸 올라갔다' : '무르는 배급이 줄어 날이 서 있다');
+  if (s.flagMur - m0 >= 2 || (s.day < 4 && s.flagMur > m0)) notes.push('지난밤 일로 무르 쪽이 한 칸 더 날이 서 있다');
+  s.morningNote = notes.join('. ') + (notes.length ? '.' : '');
+  return [s.flagMur - m0, s.flagSele - s0];
 }

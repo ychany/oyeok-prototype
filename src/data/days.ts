@@ -29,6 +29,8 @@ export interface DaySpec {
   quest: string;
   act: '발단' | '전개' | '위기' | '절정' | '결말';
   speaker: 'hakan' | 'orsi';
+  /** 하칸이 지도통으로 탁자를 치는 발언: 통역 시간이 2초 줄어든다 */
+  slam?: boolean;
   word?: WordId;
   /** 단어 없이 모든 방식이 열리는 튜토리얼 문장의 앎 정도 */
   plainKnow?: Know;
@@ -45,7 +47,7 @@ export interface DaySpec {
 export const DAYS: DaySpec[] = [
   /* ───────── 1일차 ───────── */
   {
-    day: 1, agenda: '포로 교환', quest: 'Q_D1_01 「첫 문장」', act: '발단', speaker: 'hakan', plainKnow: 3,
+    slam: true, day: 1, agenda: '포로 교환', quest: 'Q_D1_01 「첫 문장」', act: '발단', speaker: 'hakan', plainKnow: 3,
     morning: '버려진 역의 대합실. 바닥에 새로 칠한 국경선 위로 테이블이 놓였다. 두 대표단이 처음으로 마주 앉는다.',
     line: { pre: '셀레는 시체 위에 좌판을 깔고 장사하는 놈들이다.', post: '' },
     opts: {
@@ -85,7 +87,7 @@ export const DAYS: DaySpec[] = [
 
   /* ───────── 3일차 ───────── */
   {
-    day: 3, agenda: '국경선 (역의 주인)', quest: 'Q_D3_01 「우리 둘의 카란」', act: '전개', speaker: 'hakan', word: 'karan',
+    slam: true, day: 3, agenda: '국경선 (역의 주인)', quest: 'Q_D3_01 「우리 둘의 카란」', act: '전개', speaker: 'hakan', word: 'karan',
     morning: '깨진 돔 사이로 해안 안개가 흘러든다. 오늘 의제는 이 역의 주인이다.',
     line: { pre: '선로는 우리 공병이 살렸다. 그래도 이 역은, 우리 둘의 ', post: '이다.' },
     opts: {
@@ -107,7 +109,7 @@ export const DAYS: DaySpec[] = [
 
   /* ───────── 4일차 ───────── */
   {
-    day: 4, agenda: '보급로', quest: 'Q_D4_01 「반쪽 배급」', act: '위기', speaker: 'hakan', word: 'tark',
+    slam: true, day: 4, agenda: '보급로', quest: 'Q_D4_01 「반쪽 배급」', act: '위기', speaker: 'hakan', word: 'tark',
     morning: '배급이 반으로 줄었다. 양쪽 모두 아침을 거른 얼굴이다. 무르 쪽 석탄 연기가 가늘다.',
     line: { pre: '그 ', post: ' 위로는 셀레 기차 바퀴 하나 못 지나간다.' },
     opts: {
@@ -140,7 +142,7 @@ export const DAYS: DaySpec[] = [
 
   /* ───────── 6일차 ───────── */
   {
-    day: 6, agenda: '배상', quest: 'Q_D6_01 「배상」', act: '절정', speaker: 'hakan', word: 'kren',
+    slam: true, day: 6, agenda: '배상', quest: 'Q_D6_01 「배상」', act: '절정', speaker: 'hakan', word: 'kren',
     morning: '하칸의 집무칸 지도가 대합실로 나왔다. 국경 마을에 연필로 동그라미가 쳐져 있다. 나루가 자란 마을이다.',
     line: { pre: '배상금은 필요 없다. 국경 마을 터, 그거면 된다. 우리 공병들의 ', post: '이니까.' },
     opts: {
@@ -189,6 +191,16 @@ export const DAYS: DaySpec[] = [
 ];
 
 function sixHonest(s: State, base: string): Outcome {
+  const o = sixHonestBase(s, base);
+  if (s.graves) {
+    // 연결부에서 무덤 이야기를 들었다면 하칸이 처음으로 지도통을 연다(캐릭터 시트 ③).
+    o.scene = '하칸이 처음으로 지도통을 열어 철도 지도를 펼친다. 마을 터 뒤편에 연필로 그린 작은 십자 열한 개. “저기… 내 아이들이 누워 있다.” ' + o.scene;
+    o.note += ' 하칸이 묘지 이야기를 꺼내 묘지 구역을 남기는 조항이 붙었다.';
+  }
+  return o;
+}
+
+function sixHonestBase(s: State, base: string): Outcome {
   // 3일차에 ‘짐을 반씩 진다’가 전해졌거나 협정서 사본을 가졌다면 마을을 지킬 길이 있다.
   if (s.karanDeep) {
     return { scene: '오르시가 3일차 회의록을 펼쳐 한 줄을 짚는다. 하칸이 헛기침을 한다.', reply: '사흘 전 장군께서 짐을 반씩 지자 하셨지요. 그 마을도 반씩 지면 됩니다.', replyBy: 'orsi',

@@ -11,6 +11,17 @@ export interface Gain {
   fixSlang?: boolean;
   warn?: string;
   apply?: (s: State) => void;
+  /** 조건에 따라 덧붙는 대사 */
+  extra?: (s: State) => { who: Who; text: string }[] | null;
+}
+
+/** 연결부 엿듣기(본편 규칙을 3·4일차 밤에 넣음). 바람이 잦아들 때만 단어가 또렷하다. */
+export interface Eaves {
+  lines: { who: Who; text: string }[];
+  fragment: string;
+  sys: string;
+  know?: Know;
+  apply?: (s: State) => void;
 }
 
 export interface NightSpec {
@@ -22,6 +33,8 @@ export interface NightSpec {
   sele: Gain;
   /** 셀레 열차에서 단어 교환을 하는 밤 */
   trade?: boolean;
+  /** 무르 열차 연결부에서 엿들을 수 있는 밤 */
+  eaves?: Eaves;
 }
 
 export const NIGHTS: NightSpec[] = [
@@ -55,9 +68,15 @@ export const NIGHTS: NightSpec[] = [
     after: 3, word: 'tark',
     intro: '3일차 밤. 하칸이 말한 게 ‘타르크’였는지 ‘타라크’였는지 확실하지 않다. 대합실은 소리가 울린다.',
     depot: { title: '환적 창고', know: 2, heardRight: true, lines: [], sys: '선로 분기점 표지판에 무르어 ‘타르크 3’이 적혀 있다. 타르크는 선로다. 무덤(타라크)과 한 글자 차이다. [단어장] ‘타르크’의 뜻: 선로. 내일은 헷갈리지 않는다.' },
-    mur: { title: '무르 열차 · 연결부', know: 3, lines: [
-      { who: 'hakan', text: '(집무칸 안에서) 그 타르크 옆에 우리 애들 타라크가 있다. 셀레 열차 바퀴가 그 위를 지나가게 둘 수는 없어.' }],
-      sys: '연결부에서 집무칸 대화를 엿들었다. [단어장] ‘타르크’는 선로, ‘타라크’는 무덤. 선로 옆에 무르 전사자 묘지가 있다. 그래도 대합실에서 어느 쪽 소리인지는 직접 가려 들어야 한다.' },
+    mur: { title: '무르 열차 · 취사칸', know: 2, lines: [
+      { who: 'doran', text: '타르크? 선로 말이야. 고원 사람들은 선로를 생명줄이라고 불러.' },
+      { who: 'doran', text: '근데 장군이 요즘 지도만 들여다봐. 선로 얘기만 나오면 목소리가 낮아지고. 연결부 쪽에 가면 집무칸 말이 새어 나와.' }],
+      sys: '[단어장] ‘타르크’의 뜻: 선로. 왜 하칸이 선로에 매달리는지는 아직 모른다.' },
+    eaves: {
+      lines: [{ who: 'hakan', text: '(집무칸 안에서) 그 타르크 옆에 우리 애들 타라크가 있다. 셀레 열차 바퀴가 그 위를 지나가게 둘 수는 없어.' }],
+      fragment: '바람 소리에 묻혀 ‘…타…크…’ 한 토막만 들렸다.',
+      sys: '[단어장] ‘타르크’는 선로, ‘타라크’는 무덤. 선로 옆에 무르 전사자 묘지가 있다. 그래도 대합실에서 어느 쪽 소리인지는 직접 가려 들어야 한다.',
+      know: 3, apply: s => { s.graves = true; } },
     sele: { title: '셀레 열차 · 식당칸', lines: [
       { who: 'orsi', text: '보급 열차는 고원 선로로 보낼 생각입니다. 가장 빠른 길이니까요.' },
       { who: 'teo', text: '그 선로 이름이 무르 말로 뭐라고 하더라… 타라크? 타르크?' }],
@@ -72,6 +91,11 @@ export const NIGHTS: NightSpec[] = [
       { who: 'hakan', text: '통역사, 너 국경 마을 출신이라고 했지.' },
       { who: 'hakan', text: '그 마을 터, 우리 공병들이 3년 동안 지켰다. 기억해 둬라.' }],
       sys: '하칸의 지도에서 국경 마을에 연필로 동그라미가 쳐진 것을 보았다.' },
+    eaves: {
+      lines: [{ who: 'hakan', text: '(부관에게) 열한 명이다. 마을 터 뒤편에 내 손으로 묻었다. 그 땅이 셀레 것이 되면 누가 거길 지키나.' }],
+      fragment: '바람 소리에 묻혀 ‘…열한…’ 한 토막만 들렸다.',
+      sys: '하칸이 마을 터를 원하는 이유를 알았다. 땅이 아니라 그 뒤편의 무덤이다.',
+      apply: s => { s.graves = true; } },
     sele: { title: '셀레 열차 · 응접 구획', lines: [
       { who: 'teo', text: '여기서 한 말은 기록하지 않는 게 우리 약속이니까 말하죠.' },
       { who: 'teo', text: '저도 무르어를 압니다. 조금이 아니라 꽤. 첫날 장군이 한 말도 다 들었어요.' }],
@@ -100,6 +124,10 @@ export const NIGHTS: NightSpec[] = [
       { who: 'doran', text: '내일이면 끝이네. 넌 어디로 가?' },
       { who: 'doran', text: '난 마을로 갈 거야. 남아 있다면.' }],
       sys: '도란과 마지막 수프를 나눴다. 단어에 대해서는 새로 안 것이 없다.',
+      extra: s => s.trustMur >= 4 ? [
+        { who: 'doran', text: '무르 땅이 되면 나는 집에 갈 수 있어. 너는?' },
+        { who: 'doran', text: '…그날 철교. 원래 우리 아버지 순번이었어. 허리를 다쳐서 너희 아버지랑 바꿨대. 열 살 때 들었는데 지금까지 말 못 했어.' },
+        { who: 'naru', text: '……말해 줘서 고마워.' }] : null,
       apply: s => { s.trustMur = Math.min(5, s.trustMur + 1); } },
     sele: { title: '셀레 열차 · 기록칸', know: 3, heardRight: true, lines: [
       { who: 'teo', text: '오나세는 짧게 끊어 읽어야 용서예요. 길게 끌면 잊는다는 뜻이 되죠.' },

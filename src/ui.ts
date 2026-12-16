@@ -2,6 +2,7 @@
 import type { State, WordId } from './state';
 import type { Who } from './data/days';
 import { WORDS } from './data/words';
+import { isMuted, setMuted } from './audio';
 
 export const app = document.getElementById('app') as HTMLDivElement;
 
@@ -17,6 +18,7 @@ const segs = (n: number, max = 5, cls = '') =>
 export function hud(s: State, label: string): string {
   return `<header class="hud">
     <span class="day">${esc(label)}</span>
+    <button class="mute" id="mute" aria-label="소리 켜기/끄기" title="소리 켜기/끄기">${isMuted() ? '소리 꺼짐' : '소리 켜짐'}</button>
     <span class="meters">
       <span>합의된 의제 ${segs(s.prog, 7)}</span>
       <span>테오의 의심 ${segs(s.doubt, 5, 'doubt')}</span>
@@ -33,7 +35,13 @@ export interface StageOpts {
   people?: boolean;
   signing?: boolean;
   inner?: string;
+  /** 나루의 손과 패찰(캐릭터 시트 ① 표정·몸짓). rub 문지름, fist 감싸 쥠, open 두 손을 폄 */
+  hand?: 'rub' | 'fist' | 'open';
 }
+
+/** 화면 앞쪽(나루 시점)에 보이는 손과 놋쇠 패찰 */
+const handHtml = (h?: 'rub' | 'fist' | 'open') => h ? `<div class="naru-hand ${h}" aria-label="나루의 손과 패찰">
+  <div class="strap"></div><div class="badge"><i></i></div><div class="palm a"></div><div class="palm b"></div></div>` : '';
 
 const flagH = (lv: number) => `${8 + lv * 6}%`;
 export const tableWidth = (s: State) => 70 - (s.trustMur + s.trustSele) * 2.4;
@@ -57,6 +65,7 @@ export function stage(s: State, o: StageOpts = {}): string {
       <div class="border-line ${s.day >= 5 ? 'worn' : ''}"></div>
       <div class="fog"></div>
       ${o.inner ?? ''}
+      ${handHtml(o.hand)}
     </div>
     ${o.bubble ? `<div class="bubble ${o.bubbleSide ?? 'mur'}">${o.bubble}</div>` : ''}
   </section>`;
@@ -83,6 +92,9 @@ export function dlg(who: Who, text: string): string {
 
 export function render(html: string, focusSel = 'button:not(:disabled)'): void {
   app.innerHTML = html;
+  app.querySelector<HTMLButtonElement>('#mute')?.addEventListener('click', e => {
+    setMuted(!isMuted()); (e.currentTarget as HTMLButtonElement).textContent = isMuted() ? '소리 꺼짐' : '소리 켜짐';
+  });
   window.scrollTo({ top: 0 });
   app.querySelector<HTMLElement>(focusSel)?.focus({ preventScroll: true });
 }
@@ -94,17 +106,20 @@ export function on(sel: string, fn: (el: HTMLElement) => void): void {
 export const next = (label: string, id = 'next') => `<div class="row"><span></span><button class="btn primary" id="${id}">${esc(label)}</button></div>`;
 
 /** 줄어드는 막대 타이머. 반환값으로 정지한다. */
-export function countdown(seconds: number, onEnd: () => void): () => void {
+export function countdown(seconds: number, onEnd: () => void, onSecond?: (left: number) => void): () => void {
   const bar = app.querySelector<HTMLElement>('#bar');
   const label = app.querySelector<HTMLElement>('#left');
   const start = performance.now();
   let raf = 0;
   let done = false;
+  let lastSec = seconds + 1;
   const tick = (t: number) => {
     if (done) return;
     const left = Math.max(0, seconds - (t - start) / 1000);
     if (bar) bar.style.width = `${(left / seconds) * 100}%`;
     if (label) label.textContent = `${Math.ceil(left)}초`;
+    const sec = Math.ceil(left);
+    if (sec < lastSec) { lastSec = sec; if (sec > 0 || seconds - left < 0.05) onSecond?.(sec); }
     if (left <= 0) { done = true; onEnd(); return; }
     raf = requestAnimationFrame(tick);
   };
