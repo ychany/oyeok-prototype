@@ -49,7 +49,7 @@ button { font: inherit; color: inherit; }
 .person .torso { width: 100%; aspect-ratio: 1.3; border-radius: 50% 50% 0 0; margin-top: 6%; }
 .person.mur { left: 9%; } .person.mur .head, .person.mur .torso { background: var(--mur); }
 .person.sele { right: 9%; } .person.sele .head, .person.sele .torso { background: var(--sele); }
-.person.teo { right: 27%; width: 11%; bottom: 34%; } .person.teo .head, .person.teo .torso { background: var(--sele-soft); }
+.person.teo { right: 28%; width: 9%; bottom: 33%; } .person.teo .head, .person.teo .torso { background: var(--sele-soft); }
 .name { position: absolute; top: 5%; font-size: clamp(11px, 1.6vw, 15px); font-weight: 700; color: var(--paper); text-align: center; width: 24%; line-height: 1.3; }
 .name small { display: block; font-weight: 400; opacity: .75; }
 .name.mur { left: 5.5%; } .name.sele { right: 5.5%; }
