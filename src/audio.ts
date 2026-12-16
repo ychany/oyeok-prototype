@@ -180,3 +180,38 @@ export function wind(): () => void {
   return stop;
 }
 function stopWind() { windNode?.stop(); windNode = null; }
+
+// ── 음성: 가상 언어 말소리(사운드 시트 ② 음성 가이드). 녹음 대신 인물마다 다른 음높이·음색의 짧은 음절 소리로 낸다. ──
+type Voice = { f: number; wave: OscillatorType; syl: number; vol: number; lp: number; drift: number };
+const VOICES: Record<string, Voice> = {
+  hakan: { f: 105, wave: 'square', syl: 0.15, vol: 0.09, lp: 900, drift: -0.15 },   // 낮고 굵게, 끝을 누른다
+  orsi: { f: 250, wave: 'triangle', syl: 0.09, vol: 0.09, lp: 2600, drift: 0.12 },  // 매끄럽게, 끝을 올린다
+  teo: { f: 300, wave: 'sine', syl: 0.08, vol: 0.08, lp: 2400, drift: 0 },          // 작고 건조하게
+  doran: { f: 150, wave: 'sawtooth', syl: 0.11, vol: 0.06, lp: 1100, drift: -0.05 }, // 낮고 둥글게
+  naru: { f: 270, wave: 'triangle', syl: 0.09, vol: 0.08, lp: 2200, drift: 0.05 },
+};
+let voiceUntil = 0;
+/** 대사 한 줄을 말소리로. 글자 수에 비례하되 최대 2.4초. 이미 말하는 중이면 이어서 말한다. */
+export function speak(who: string, text: string, delay = 0): number {
+  const c = ac(); if (!c || !master) return 0;
+  const v = VOICES[who]; if (!v) return 0;
+  const chars = [...text.replace(/[()（）]/g, '')].filter(ch => /[가-힣A-Za-z0-9.,!?…]/.test(ch));
+  let t = Math.max(c.currentTime + delay, voiceUntil);
+  const end = t + 2.4;
+  let n = 0;
+  for (const ch of chars) {
+    if (t > end) break;
+    if (/[.,!?…]/.test(ch)) { t += v.syl * 1.6; continue; }
+    const prog = n / Math.max(chars.length, 1);
+    const f = v.f * (1 + v.drift * prog) * (0.94 + Math.random() * 0.12);
+    const o = c.createOscillator(); o.type = v.wave; o.frequency.value = f;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = v.lp;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v.vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + v.syl * 0.9);
+    o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + v.syl);
+    t += v.syl; n++;
+  }
+  voiceUntil = t + 0.15;
+  return t - c.currentTime;
+}
+export function hush(): void { voiceUntil = 0; }

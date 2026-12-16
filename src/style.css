@@ -44,11 +44,12 @@ button { font: inherit; color: inherit; }
 .fog { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(217,210,196,.25), transparent 40%); pointer-events: none; opacity: 0; transition: opacity 2s; }
 .stage.morning .fog { opacity: 1; }
 .person { position: absolute; bottom: 28%; width: 17%; display: flex; flex-direction: column; align-items: center; transition: transform .8s ease; }
+.person img { width: 100%; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); transition: filter .6s; }
 .person .head { width: 46%; aspect-ratio: 1; border-radius: 50%; }
 .person .torso { width: 100%; aspect-ratio: 1.3; border-radius: 50% 50% 0 0; margin-top: 6%; }
 .person.mur { left: 9%; } .person.mur .head, .person.mur .torso { background: var(--mur); }
 .person.sele { right: 9%; } .person.sele .head, .person.sele .torso { background: var(--sele); }
-.person.teo { right: 27%; width: 10%; bottom: 36%; } .person.teo .head, .person.teo .torso { background: var(--sele-soft); }
+.person.teo { right: 27%; width: 11%; bottom: 34%; } .person.teo .head, .person.teo .torso { background: var(--sele-soft); }
 .name { position: absolute; top: 5%; font-size: clamp(11px, 1.6vw, 15px); font-weight: 700; color: var(--paper); text-align: center; width: 24%; line-height: 1.3; }
 .name small { display: block; font-weight: 400; opacity: .75; }
 .name.mur { left: 5.5%; } .name.sele { right: 5.5%; }
@@ -154,6 +155,7 @@ button { font: inherit; color: inherit; }
 /* 7일판 추가 */
 .podium { position: absolute; left: 50%; bottom: 14%; width: 16%; height: 20%; transform: translateX(-50%); background: #5a4128; border: 3px solid #1d1915; border-radius: 6px 6px 0 0; }
 .person.teo.tense .head, .person.teo.tense .torso { background: var(--doubt); }
+.person.teo.tense img { filter: drop-shadow(0 0 14px rgba(150,110,200,.85)); }
 .border-line.worn { border-left-style: dotted; opacity: .5; }
 .slot.slangy { background: #e9c8b8; color: var(--mur); }
 .ending-title { font-size: 28px !important; }
@@ -186,3 +188,6 @@ details.log ol { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direct
 .windbar i { position: absolute; inset: 0 auto 0 0; background: #8fb3b4; transition: width .08s linear; }
 .windbar.lull i { background: var(--lamp); }
 .heard { min-height: 1.6em; font-family: var(--display); }
+
+/* 대사 초상 */
+.dlg .ava { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #3a2f26; vertical-align: middle; margin-right: 8px; border: 2px solid rgba(43,37,32,.6); }

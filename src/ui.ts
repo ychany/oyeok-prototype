@@ -6,6 +6,9 @@ import { isMuted, setMuted } from './audio';
 
 export const app = document.getElementById('app') as HTMLDivElement;
 
+/** 캐릭터 시트의 참고 그림에서 잘라 낸 상반신 */
+export const PORTRAIT: Record<Who, string> = { naru: 'chars/naru.png', hakan: 'chars/hakan.png', orsi: 'chars/orsi.png', teo: 'chars/teo.png', doran: 'chars/doran.png' };
+
 export const CAST: Record<Who, string> = { naru: '나루', hakan: '하칸 장군', orsi: '오르시 특사', teo: '기록관 테오', doran: '취사병 도란' };
 
 export function esc(s: string): string {
@@ -55,9 +58,9 @@ export function stage(s: State, o: StageOpts = {}): string {
       ${people ? `
       <div class="name mur">${CAST.hakan}<small>무르 고원 연맹</small></div>
       <div class="name sele">${CAST.orsi}<small>셀레 해안 공화국</small></div>
-      <div class="person mur"><div class="head"></div><div class="torso"></div></div>
-      <div class="person sele"><div class="head"></div><div class="torso"></div></div>
-      <div class="person teo ${doubtCls}"><div class="head"></div><div class="torso"></div></div>
+      <div class="person mur"><img src="${PORTRAIT.hakan}" alt="하칸 장군"></div>
+      <div class="person sele"><img src="${PORTRAIT.orsi}" alt="오르시 특사"></div>
+      <div class="person teo ${doubtCls}"><img src="${PORTRAIT.teo}" alt="기록관 테오"></div>
       <div class="flag mur" style="height:${flagH(s.flagMur)}" title="무르 깃대 ${s.flagMur}칸"></div>
       <div class="flag sele" style="height:${flagH(s.flagSele)}" title="셀레 깃대 ${s.flagSele}칸"></div>
       ${o.signing ? '<div class="podium"></div>' : `<div class="table" style="width:${tableWidth(s)}%"></div>`}
@@ -87,7 +90,7 @@ export function wordCard(s: State, w: WordId): string {
 
 export function dlg(who: Who, text: string): string {
   const side = who === 'hakan' || who === 'doran' ? 'mur' : who === 'naru' ? 'naru' : 'sele';
-  return `<p class="dlg ${side}"><span class="who">${CAST[who]}</span>${esc(text)}</p>`;
+  return `<p class="dlg ${side}"><img class="ava" src="chars/${who}_face.png" alt=""><span class="who">${CAST[who]}</span>${esc(text)}</p>`;
 }
 
 export function render(html: string, focusSel = 'button:not(:disabled)'): void {

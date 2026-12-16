@@ -86,13 +86,14 @@ function hearing(): void {
       <div class="opts">${pair.map((t, i) => `<button class="opt" data-key data-h="${t === w.text ? 'right' : 'wrong'}"><b>${i + 1}</b><span>“${esc(t)}”로 들었다.</span><em></em></button>`).join('')}</div>
       <p class="meta">미리 확인해 두었다면 이 단계는 없다.</p>
     </section>`, '.opt');
-  const pick = (right: boolean) => { clearTimer(); right ? translate() : resolveMisheard(); };
+  A.hush(); A.speak(d.speaker, d.line.pre + w.text + d.line.post);
+  const pick = (right: boolean) => { clearTimer(); right ? translate(true) : resolveMisheard(); };
   on('[data-h]', el => pick(el.dataset.h === 'right'));
   stopTimer = countdown(6, () => pick(false), left => A.tick(left <= 3));
 }
 
 /* 통역 선택 */
-function translate(): void {
+function translate(needsHearingDone = false): void {
   const d = day();
   const know: Know = d.word ? (s.slang[d.word] ? Math.min(s.know[d.word], 2) as Know : s.know[d.word]) : d.plainKnow ?? 3;
   const a = available(know);
@@ -116,6 +117,7 @@ function translate(): void {
     </section>`, '.opt:not(:disabled)');
   on('[data-m]', el => resolve(el.dataset.m as Method));
   if (d.slam) A.slam();
+  if (!needsHearingDone) { A.hush(); A.speak(d.speaker, d.line.pre + (d.word ? WORDS[d.word].text : '') + d.line.post, d.slam ? 0.3 : 0); }
   if (d.day === 6) setTimeout(() => A.theme('fluteOnly'), 400);
   stopTimer = countdown(secs, () => resolve(methods.find(m => a[m]) ?? 'SOUND', true), left => A.tick(left <= 3));
 }
@@ -157,6 +159,9 @@ function showOutcome(naruLine: string, o: Outcome, extra = '', hand?: 'fist' | '
   if (s.trustMur + s.trustSele !== before.t) setTimeout(() => A.tableSlide(), 700);
   const walk = walkoutCheck(o);
   s.log.push({ day: d.day, note: o.note });
+  A.hush();
+  if (naruLine) A.speak('naru', naruLine);
+  A.speak(o.replyBy, o.reply, 0.2);
   render(`${hud(s, dayLabel(d))}
     ${stage(s, { bubble: `<small>${o.replyBy === 'hakan' ? '무르어' : '셀레어'} · ${CAST[o.replyBy]}</small>“${esc(o.reply)}”`, bubbleSide: o.replyBy === 'hakan' ? 'mur' : 'sele', signing: d.day === 7, hand })}
     <section class="panel">
@@ -192,6 +197,7 @@ function audit(): void {
     return showOutcome('', o);
   }
   const last = s.twists[s.twists.length - 1];
+  A.hush(); A.speak('teo', `${last}일차, 이 줄입니다. 어느 쪽이 맞습니까?`);
   render(`${hud(s, dayLabel(d))}
     ${stage(s, { bubble: `<small>셀레어 · ${CAST.teo}</small>“${last}일차, 이 줄입니다. 무르 쪽 회의록에는 다르게 적혀 있더군요. 어느 쪽이 맞습니까?”`, bubbleSide: 'sele' })}
     <section class="panel">
@@ -288,6 +294,7 @@ function gain(g: Gain, w: WordId, partial = false, then?: () => void): void {
   if (g.warn) s.warn[w] = g.warn;
   if (!partial) g.apply?.(s);
   const lines = partial ? g.lines.slice(0, 1) : [...g.lines, ...(extra ?? [])];
+  A.hush(); lines.slice(0, 3).forEach(l => A.speak(l.who, l.text));
   render(`${hud(s, `${s.day}일차 밤 · 탐문`)}
     <section class="panel">
       <h2>${esc(g.title)}</h2>
@@ -338,6 +345,7 @@ function eavesdrop(e: Eaves, w: WordId): void {
       A.walkout();
       s.trustMur = clamp(s.trustMur - 2);
       s.tabooMur = true;
+      A.speak('hakan', '누구냐.', 0.4);
       end(`<h2>무르 열차 · 연결부</h2>${dlg('hakan', '누구냐.')}
         <p>집무칸 안 말소리가 뚝 끊기고 의자 미는 소리가 난다. 나루는 플랫폼으로 뛰어내린다.</p>
         <p class="sys">엿듣다 들켰다. 무르 신뢰가 2 떨어졌고 내일 아침 무르 깃대가 한 칸 더 오른다. 오늘 밤 탐문은 여기까지다.</p>
@@ -346,6 +354,7 @@ function eavesdrop(e: Eaves, w: WordId): void {
       return;
     }
     if (lull()) {
+      A.speak('hakan', e.lines[0].text);
       if (e.know) raiseKnow(s, w, e.know);
       e.apply?.(s);
       end(`<h2>무르 열차 · 연결부</h2>${e.lines.map(l => dlg(l.who, l.text)).join('')}
@@ -368,6 +377,7 @@ function murEntry(g: Gain, w: WordId, e?: Eaves): void {
   const first = !s.metDoran;
   s.metDoran = true;
   A.stoveBed(5); setTimeout(A.ladle, 300);
+  A.hush(); A.speak('doran', first ? '먹고 얘기해. 빈속에 하는 말은 다 거짓말이야.' : '먹고 얘기해.', 0.9);
   render(`${hud(s, `${s.day}일차 밤 · 탐문`)}
     <section class="panel">
       <h2>무르 열차 · 취사칸</h2>
